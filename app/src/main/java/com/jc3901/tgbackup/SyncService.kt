@@ -87,10 +87,13 @@ class SyncService : Service() {
                 StatusBus.post("Not logged in — open the app and log in first.")
             } else {
                 val r = Tg.py().callAttr(
-                    "start_sync", Tg.syncTargets(this),Tg.backupRoot(this).absolutePath, live, Listener()
+                    "start_sync", Tg.syncTargets(this),Tg.backupRoot(this).absolutePath, live, Listener(), p.getInt("parallel", 3)
                 ).toString()
                 if (r == "no channels") StatusBus.post("Pick at least one group first.")
                 Tg.py().callAttr("wait")
+                // A one-off backup that ran to the end shouldn't restart after a reboot/update.
+                // (If the app is killed or updated mid-backup we never get here, so it resumes.)
+                if (!live) p.edit().putBoolean("want_running", false).apply()
             }
         } catch (e: Throwable) {
             StatusBus.post("Error: ${e.message}")

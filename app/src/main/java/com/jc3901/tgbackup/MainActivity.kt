@@ -26,6 +26,7 @@ import androidx.core.content.ContextCompat
 import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.slider.Slider
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.Executors
@@ -41,6 +42,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var password: EditText
     private lateinit var channels: EditText
     private lateinit var live: MaterialSwitch
+    private lateinit var parallel: Slider
     private lateinit var loginState: TextView
     private lateinit var status: TextView
     private lateinit var btnSync: Button
@@ -66,6 +68,7 @@ class MainActivity : AppCompatActivity() {
         password = findViewById(R.id.password)
         channels = findViewById(R.id.channels)
         live = findViewById(R.id.live)
+        parallel = findViewById(R.id.parallel)
         loginState = findViewById(R.id.loginState)
         status = findViewById(R.id.status)
         btnSync = findViewById(R.id.btnSync)
@@ -80,6 +83,13 @@ class MainActivity : AppCompatActivity() {
         phone.setText(p.getString("phone", ""))
         channels.setText(p.getString("channels", ""))
         live.isChecked = p.getBoolean("live", true)
+        val parallelLabel = findViewById<TextView>(R.id.parallelLabel)
+        parallel.value = p.getInt("parallel", 3).coerceIn(1, 8).toFloat()
+        parallelLabel.text = "Files at once: ${parallel.value.toInt()}"
+        parallel.addOnChangeListener { _, v, _ ->
+            parallelLabel.text = "Files at once: ${v.toInt()}" + if (StatusBus.running) " (applies next start)" else ""
+            saveFields()
+        }
         selected += Tg.selectedIds(this)
         chats = parseChats(p.getString("chats_cache", "[]") ?: "[]")
         findViewById<Button>(R.id.btnRefreshChats).setOnClickListener { loadChats() }
@@ -128,6 +138,7 @@ class MainActivity : AppCompatActivity() {
             .putString("phone", phone.text.toString().trim())
             .putString("channels", channels.text.toString())
             .putBoolean("live", live.isChecked)
+            .putInt("parallel", parallel.value.toInt())
             .putStringSet("selected_ids", selected.toSet())
             .apply()
     }

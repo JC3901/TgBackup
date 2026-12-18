@@ -217,6 +217,21 @@
                     android:layout_height="wrap_content"
                     android:checked="true"
                     android:text="Keep syncing — grab new posts as they arrive" />
+                <TextView
+                    android:id="@+id/parallelLabel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Files at once: 3"
+                    android:textAppearance="?attr/textAppearanceBodyMedium" />
+                <com.google.android.material.slider.Slider
+                    android:id="@+id/parallel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:stepSize="1"
+                    android:valueFrom="1"
+                    android:valueTo="8"
+                    android:value="3" />
                 <Button
                     android:id="@+id/btnSync"
                     android:layout_width="match_parent"

@@ -8,7 +8,7 @@ import android.content.Intent
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, intent: Intent) {
         val p = Tg.prefs(c)
-        if (p.getBoolean("want_running", false) && p.getBoolean("live", true)) {
+        if (p.getBoolean("want_running", false)) {
             runCatching { SyncService.start(c) }
         }
     }
