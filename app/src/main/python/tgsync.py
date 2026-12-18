@@ -208,13 +208,30 @@ async def _catch_up(ch):
 async def _sync(channels, root, live):
     E.stop_flag = False
     chans = []
+    seen = set()
+    loaded_dialogs = False
     try:
         for ref in channels:
             try:
                 ent = await E.client.get_entity(ref)
             except Exception as ex:
-                E.report(f"Can't open channel '{ref}': {ex}")
+                # A chat picked from the list is opened by numeric id; if the
+                # session lost its cached access hash, reload the chat list once.
+                if isinstance(ref, int) and not loaded_dialogs:
+                    loaded_dialogs = True
+                    try:
+                        await E.client.get_dialogs()
+                        ent = await E.client.get_entity(ref)
+                    except Exception as ex2:
+                        E.report(f"Can't open chat '{ref}': {ex2}")
+                        continue
+                else:
+                    E.report(f"Can't open chat '{ref}': {ex}")
+                    continue
+            pid = utils.get_peer_id(ent)
+            if pid in seen:                      # picked and also typed in
                 continue
+            seen.add(pid)
             chans.append(_Channel(ent, root))
         if not chans:
             E.report("No channels could be opened. Check the names/links.")
@@ -316,6 +333,43 @@ def me():
         return (u.first_name or "") + (f" (@{u.username})" if u.username else "")
     except Exception:
         return ""
+
+
+def list_chats(root):
+    """Every group and channel the account is in, as a JSON list for the picker.
+
+    Each item: {"id": marked peer id, "title", "kind": "Group"|"Channel",
+    "members": int|None, "files": files already backed up}.
+    Fetching the dialogs also caches each chat's access hash in the session,
+    so the numeric ids can be opened later by start_sync.
+    """
+    async def go():
+        out = []
+        async for d in E.client.iter_dialogs(ignore_migrated=True):
+            if not (d.is_group or d.is_channel):
+                continue
+            ent = d.entity
+            if getattr(ent, "left", False) or getattr(ent, "deactivated", False):
+                continue
+            title = d.name or getattr(ent, "username", None) or str(ent.id)
+            files = 0
+            try:
+                with open(os.path.join(root, _safe(title), ".tgbackup_state.json")) as fh:
+                    files = int(json.load(fh).get("files", 0))
+            except Exception:
+                pass
+            out.append({
+                "id": utils.get_peer_id(ent),
+                "title": title,
+                "kind": "Group" if d.is_group else "Channel",
+                "members": getattr(ent, "participants_count", None),
+                "files": files,
+            })
+        return out
+    try:
+        return json.dumps(E.call(go(), 180))
+    except Exception as ex:
+        return json.dumps({"error": str(ex)})
 
 
 def start_sync(channels_text, root, live, listener):

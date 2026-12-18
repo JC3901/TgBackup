@@ -118,12 +118,91 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- 3. Channels + sync -->
+        <!-- 3. Pick groups (shown once logged in) -->
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Card"
+            android:id="@+id/cardChats"
+            android:visibility="gone">
+            <LinearLayout style="@style/CardBody">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+                    <TextView
+                        style="@style/CardTitle"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="3 · Your groups &amp; channels" />
+                    <Button
+                        android:id="@+id/btnRefreshChats"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Refresh" />
+                </LinearLayout>
+                <TextView
+                    android:id="@+id/chatsInfo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Tick the ones to back up."
+                    android:textAppearance="?attr/textAppearanceBodySmall" />
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/chatFilter"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    xmlns:app="http://schemas.android.com/apk/res-auto"
+                    app:singleSelection="true"
+                    app:selectionRequired="true">
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipAll"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:checked="true"
+                        android:text="All" />
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipGroups"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Groups" />
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipChannels"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Channels" />
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipSelected"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Selected" />
+                </com.google.android.material.chip.ChipGroup>
+                <com.google.android.material.textfield.TextInputLayout style="@style/Field" android:hint="Search">
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/chatSearch"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="text|textNoSuggestions" />
+                </com.google.android.material.textfield.TextInputLayout>
+                <LinearLayout
+                    android:id="@+id/chatList"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:orientation="vertical" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- 4. Extra links + sync -->
         <com.google.android.material.card.MaterialCardView style="@style/Card">
             <LinearLayout style="@style/CardBody">
-                <TextView style="@style/CardTitle" android:text="3 · Channels to back up" />
+                <TextView style="@style/CardTitle" android:text="4 · Back up" />
                 <com.google.android.material.textfield.TextInputLayout style="@style/Field"
-                    android:hint="One per line: @channel, t.me/link or ID">
+                    android:hint="Extra chats by link (optional): @name, t.me/link or ID">
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/channels"
                         android:layout_width="match_parent"

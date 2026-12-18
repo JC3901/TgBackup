@@ -9,6 +9,13 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.text.Editable
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.TextWatcher
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.widget.LinearLayout
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
@@ -16,7 +23,11 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import com.google.android.material.checkbox.MaterialCheckBox
+import com.google.android.material.chip.ChipGroup
 import com.google.android.material.materialswitch.MaterialSwitch
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
@@ -35,6 +46,15 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnSync: Button
     private var loggedIn = false
 
+    /** One row in the group picker. */
+    private data class Chat(val id: String, val title: String, val kind: String, val members: Int?, val files: Int)
+    private var chats: List<Chat> = emptyList()
+    private val selected = mutableSetOf<String>()
+    private lateinit var chatList: LinearLayout
+    private lateinit var chatsInfo: TextView
+    private lateinit var chatSearch: EditText
+    private lateinit var chatFilter: ChipGroup
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -49,6 +69,10 @@ class MainActivity : AppCompatActivity() {
         loginState = findViewById(R.id.loginState)
         status = findViewById(R.id.status)
         btnSync = findViewById(R.id.btnSync)
+        chatList = findViewById(R.id.chatList)
+        chatsInfo = findViewById(R.id.chatsInfo)
+        chatSearch = findViewById(R.id.chatSearch)
+        chatFilter = findViewById(R.id.chatFilter)
 
         val p = Tg.prefs(this)
         apiId.setText(p.getString("api_id", ""))
@@ -56,6 +80,15 @@ class MainActivity : AppCompatActivity() {
         phone.setText(p.getString("phone", ""))
         channels.setText(p.getString("channels", ""))
         live.isChecked = p.getBoolean("live", true)
+        selected += Tg.selectedIds(this)
+        chats = parseChats(p.getString("chats_cache", "[]") ?: "[]")
+        findViewById<Button>(R.id.btnRefreshChats).setOnClickListener { loadChats() }
+        chatFilter.setOnCheckedStateChangeListener { _, _ -> renderChats() }
+        chatSearch.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable?) = renderChats()
+        })
         findViewById<TextView>(R.id.folder).text =
             "Saved to: ${Tg.backupRoot(this).absolutePath}\n(Photos & videos also show up in your Gallery.)"
 
@@ -95,6 +128,7 @@ class MainActivity : AppCompatActivity() {
             .putString("phone", phone.text.toString().trim())
             .putString("channels", channels.text.toString())
             .putBoolean("live", live.isChecked)
+            .putStringSet("selected_ids", selected.toSet())
             .apply()
     }
 
@@ -124,7 +158,93 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.loginForm).visibility = if (loggedIn) View.GONE else View.VISIBLE
         findViewById<View>(R.id.btnLogout).visibility = if (loggedIn) View.VISIBLE else View.GONE
         findViewById<View>(R.id.cardKeys).visibility = if (loggedIn) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.cardChats).visibility = if (loggedIn) View.VISIBLE else View.GONE
         refreshSyncButton()
+        if (loggedIn) {
+            renderChats()   // show the saved list straight away…
+            loadChats()     // …then fetch the up-to-date one
+        }
+    }
+
+    // ---------------- group picker ----------------
+
+    private fun parseChats(json: String): List<Chat> = runCatching {
+        val a = JSONArray(json)
+        (0 until a.length()).map { i ->
+            val o = a.getJSONObject(i)
+            Chat(
+                o.getString("id"), o.getString("title"), o.optString("kind", "Group"),
+                if (o.isNull("members")) null else o.optInt("members"), o.optInt("files", 0)
+            )
+        }
+    }.getOrDefault(emptyList())
+
+    private fun loadChats() {
+        chatsInfo.text = "Loading your groups…"
+        val root = Tg.backupRoot(this).absolutePath
+        bg.execute {
+            val r = runCatching { Tg.init(this); Tg.py().callAttr("list_chats", root).toString() }
+            runOnUiThread {
+                val json = r.getOrElse { chatsInfo.text = "Couldn't load groups: ${it.message}"; return@runOnUiThread }
+                if (json.trimStart().startsWith("{")) {
+                    chatsInfo.text = "Couldn't load groups: " + JSONObject(json).optString("error")
+                    return@runOnUiThread
+                }
+                chats = parseChats(json)
+                Tg.prefs(this).edit().putString("chats_cache", json).apply()
+                renderChats()
+            }
+        }
+    }
+
+    private fun renderChats() {
+        if (!::chatList.isInitialized) return
+        val q = chatSearch.text?.toString()?.trim().orEmpty()
+        val shown = chats.filter { c ->
+            (q.isEmpty() || c.title.contains(q, ignoreCase = true)) && when (chatFilter.checkedChipId) {
+                R.id.chipGroups -> c.kind == "Group"
+                R.id.chipChannels -> c.kind == "Channel"
+                R.id.chipSelected -> c.id in selected
+                else -> true
+            }
+        }
+        chatList.removeAllViews()
+        val dim = (status.currentTextColor and 0x00FFFFFF) or 0x99000000.toInt()
+        for (c in shown) {
+            val label = SpannableStringBuilder(c.title).append("\n")
+            val start = label.length
+            val bits = mutableListOf(c.kind)
+            c.members?.let { bits += "%,d members".format(it) }
+            if (c.files > 0) bits += "%,d files backed up".format(c.files)
+            label.append(bits.joinToString(" · "))
+            label.setSpan(RelativeSizeSpan(0.8f), start, label.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            label.setSpan(ForegroundColorSpan(dim), start, label.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            chatList.addView(MaterialCheckBox(this).apply {
+                text = label
+                isChecked = c.id in selected
+                setPadding(paddingLeft, 8, paddingRight, 8)
+                setOnCheckedChangeListener { _, on ->
+                    if (on) selected += c.id else selected -= c.id
+                    saveFields()
+                    updateChatsInfo()
+                }
+            })
+        }
+        if (chats.isNotEmpty() && shown.isEmpty()) {
+            chatList.addView(TextView(this).apply { text = "Nothing matches." ; setPadding(0, 16, 0, 16) })
+        }
+        updateChatsInfo()
+    }
+
+    private fun updateChatsInfo() {
+        val total = chats.size
+        val n = chats.count { it.id in selected }
+        chatsInfo.text = when {
+            total == 0 -> "No groups found yet — tap Refresh."
+            n == 0 -> "$total groups & channels. Tick the ones to back up."
+            StatusBus.running -> "$n of $total selected. Changes apply next time you start the backup."
+            else -> "$n of $total selected."
+        }
     }
 
     private fun sendCode() {
@@ -170,6 +290,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun logout() {
         if (StatusBus.running) SyncService.stop(this)
+        selected.clear()
+        chats = emptyList()
+        Tg.prefs(this).edit().remove("chats_cache").putStringSet("selected_ids", emptySet()).apply()
         work("Logging out…", { Tg.py().callAttr("logout") }) { setLoggedIn(null) }
     }
 
@@ -181,13 +304,14 @@ class MainActivity : AppCompatActivity() {
             return
         }
         if (!loggedIn) return toast("Log in first")
-        if (channels.text.isNullOrBlank()) return toast("Add a channel first")
+        if (Tg.syncTargets(this).isBlank()) return toast("Tick at least one group first")
         SyncService.start(this)
         btnSync.text = "Stop backup"
     }
 
     private fun refreshSyncButton() {
         btnSync.text = if (StatusBus.running) "Stop backup" else "Start backup"
+        if (::chatsInfo.isInitialized && chats.isNotEmpty()) updateChatsInfo()
     }
 
     @SuppressLint("BatteryLife")

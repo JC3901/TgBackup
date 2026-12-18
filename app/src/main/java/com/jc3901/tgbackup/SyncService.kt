@@ -87,9 +87,9 @@ class SyncService : Service() {
                 StatusBus.post("Not logged in — open the app and log in first.")
             } else {
                 val r = Tg.py().callAttr(
-                    "start_sync", p.getString("channels", ""), Tg.backupRoot(this).absolutePath, live, Listener()
+                    "start_sync", Tg.syncTargets(this),Tg.backupRoot(this).absolutePath, live, Listener()
                 ).toString()
-                if (r == "no channels") StatusBus.post("Add at least one channel first.")
+                if (r == "no channels") StatusBus.post("Pick at least one group first.")
                 Tg.py().callAttr("wait")
             }
         } catch (e: Throwable) {

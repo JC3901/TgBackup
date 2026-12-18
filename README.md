@@ -14,7 +14,7 @@ builds a new APK automatically (Actions tab), and it installs over the old one.
    and copy **api_id** and **api_hash** into the app.
 2. Enter your phone number → **Send login code** → type the code Telegram sends you
    (plus your two-step password if you use one).
-3. Add channels, one per line: `@channelname`, `https://t.me/channelname`,
+3. Tick the groups and channels you want in the list that appears after login (or add extra ones by link):
    `https://t.me/c/123456789/1` (private channels you're a member of) or a numeric ID.
 4. Tap **Start backup**. Tap "Let it run in the background" once so Android doesn't kill it.
 

@@ -26,6 +26,14 @@ object Tg {
         return File(base, "TgBackup").apply { mkdirs() }
     }
 
+    /** Ids of the groups/channels ticked in the picker. */
+    fun selectedIds(c: Context): Set<String> = prefs(c).getStringSet("selected_ids", emptySet())!!.toSet()
+
+    /** Everything to back up: ticked chats (by id) plus any typed-in links. */
+    fun syncTargets(c: Context): String =
+        (selectedIds(c) + (prefs(c).getString("channels", "") ?: "").lines())
+            .map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
+
     /** Connect with the saved API keys. Returns true if already logged in. Run off the main thread. */
     fun init(c: Context): Boolean {
         val p = prefs(c)
